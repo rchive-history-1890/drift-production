@@ -20,7 +20,6 @@ async function add(col,o){o.ts=Date.now();o.id='i'+o.ts+Math.random().toString(3
 async function del(col,id){if(!confirm(t('sure')))return;try{await deleteDoc(doc(fs,col,id))}catch(e){alert(e.message||e)}}
 ['news','films','team','log'].forEach(k=>onSnapshot(collection(fs,k),q=>{D[k]=q.docs.map(d=>d.data());render()},e=>console.error(e)));
 onAuthStateChanged(au,u=>{admin=!!u&&u.email==ADMIN_EMAIL;render()});
-render();
 // ---- image resize
 function img(file,max=700){return new Promise(r=>{if(!file)return r('');const f=new FileReader();f.onload=()=>{const i=new Image();i.onload=()=>{const s=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.72))};i.onerror=()=>r('');i.src=f.result};f.readAsDataURL(file)})}
 // ---- render
@@ -64,3 +63,4 @@ function panel(){const b=$('ob');b.replaceChildren(h('button',{class:'b x',oncli
  b.append(h('hr'),h('h3',{},t('addT')),field(t('photo')+' '+t('opt'),pf),field(t('name'),pn),field(t('role'),pr),field('Role (English, optional)',pre),field(t('join'),pd),
   h('button',{class:'b f',onclick:async()=>{if(!pn.value.trim())return;await add('team',{name:pn.value.trim(),role:pr.value,role_en:pre.value,date:pd.value,img:await img(pf.files[0],300)});await add('log',{type:'team',title:pn.value.trim()});panel()}},t('publish')));
 }
+render();
