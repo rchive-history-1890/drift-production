@@ -1,7 +1,5 @@
-import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import {getFirestore,collection,doc,setDoc,deleteDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import {firebaseConfig,ADMIN_EMAIL} from './config.js';
+function showErr(m){let b=document.getElementById('err');if(!b){b=document.createElement('div');b.id='err';b.style.cssText='position:fixed;top:60px;left:12px;right:12px;z-index:50;background:#fff;color:#000;padding:10px;font:14px monospace';document.body.append(b)}b.textContent=String(m)}
+addEventListener('error',e=>showErr(e.message));addEventListener('unhandledrejection',e=>showErr(e.reason&&e.reason.message||e.reason));
 const L={
 ru:{home:'Главная',teamNav:'Команда',films:'Фильмы',news:'Новости',latest:'Последнее',upd:'Изменения на сайте',team:'Команда разработчиков',set:'Настройки',lang:'Язык',admin:'Режим админа',code:'Код доступа',enter:'Войти',exit:'Выйти из режима админа',bad:'Неверный код',close:'Закрыть',addN:'Добавить новость',addF:'Объявить фильм',addT:'Добавить участника',photo:'Фото',poster:'Постер',noPoster:'Постер пока не объявлен',title:'Заголовок',text:'Текст',desc:'Описание',noDesc:'Описания пока нет',date:'Дата',rel:'Дата выхода',noDate:'Даты выхода пока нет',status:'Статус',ann:'Анонс',out:'Уже вышел',publish:'Опубликовать',empty:'Пока ничего нет',tba:'Дата не объявлена',nd:'Описание пока нет',name:'ФИО',role:'Роль в компании',join:'Дата зачисления',presents:'представляет',del:'Удалить',ln:'добавлена новость',lf:'объявлен фильм',lt:'в команде новый участник',coming:'Скоро',released:'Вышел',local:'Режим без общей базы: данные сохраняются только на этом устройстве.',ok:'Админ-режим включён',sure:'Удалить?',opt:'(по желанию)'},
 en:{home:'Home',teamNav:'Team',films:'Films',news:'News',latest:'Latest',upd:'Site updates',team:'Development team',set:'Settings',lang:'Language',admin:'Admin mode',code:'Access code',enter:'Enter',exit:'Leave admin mode',bad:'Wrong code',close:'Close',addN:'Add news',addF:'Announce a film',addT:'Add a member',photo:'Photo',poster:'Poster',noPoster:'Poster not announced yet',title:'Title',text:'Text',desc:'Description',noDesc:'No description yet',date:'Date',rel:'Release date',noDate:'No release date yet',status:'Status',ann:'Announced',out:'Released',publish:'Publish',empty:'Nothing yet',tba:'Date not announced',nd:'No description yet',name:'Full name',role:'Role in the company',join:'Joined',presents:'presents',del:'Delete',ln:'news added',lf:'film announced',lt:'new team member',coming:'Coming soon',released:'Released',local:'No shared database: data is saved on this device only.',ok:'Admin mode on',sure:'Delete?',opt:'(optional)'},
@@ -14,12 +12,15 @@ const $=id=>document.getElementById(id);
 const fmt=d=>d?new Date(d).toLocaleDateString(lang=='en'?'en-GB':lang=='uk'?'uk-UA':'ru-RU',{day:'numeric',month:'long',year:'numeric'}):'';
 const loc=(o,k)=>lang=='en'&&o[k+'_en']?o[k+'_en']:(o[k]||'');
 const today=()=>new Date().toISOString().slice(0,10);
-// ---- Firebase
-const fb=initializeApp(firebaseConfig),fs=getFirestore(fb),au=getAuth(fb);
-async function add(col,o){o.ts=Date.now();o.id='i'+o.ts+Math.random().toString(36).slice(2,6);try{await setDoc(doc(fs,col,o.id),o)}catch(e){alert(e.message||e)}}
-async function del(col,id){if(!confirm(t('sure')))return;try{await deleteDoc(doc(fs,col,id))}catch(e){alert(e.message||e)}}
-['news','films','team','log'].forEach(k=>onSnapshot(collection(fs,k),q=>{D[k]=q.docs.map(d=>d.data());render()},e=>console.error(e)));
-onAuthStateChanged(au,u=>{admin=!!u&&u.email==ADMIN_EMAIL;render()});
+// ---- Firebase (compat, works without a server too)
+let fs,au;
+try{if(typeof firebaseConfig==='undefined'||/ВСТАВЬТЕ/.test(JSON.stringify(firebaseConfig)))throw new Error('Заполните config.js (настройки Firebase)');
+ firebase.initializeApp(firebaseConfig);fs=firebase.firestore();au=firebase.auth();
+ ['news','films','team','log'].forEach(k=>fs.collection(k).onSnapshot(q=>{D[k]=q.docs.map(d=>d.data());render()},e=>showErr(e.message)));
+ au.onAuthStateChanged(u=>{admin=!!u&&u.email==ADMIN_EMAIL;render()});
+}catch(e){showErr(e.message||e)}
+async function add(col,o){o.ts=Date.now();o.id='i'+o.ts+Math.random().toString(36).slice(2,6);try{await fs.collection(col).doc(o.id).set(o)}catch(e){showErr(e.message||e)}}
+async function del(col,id){if(!confirm(t('sure')))return;try{await fs.collection(col).doc(id).delete()}catch(e){showErr(e.message||e)}}
 // ---- image resize
 function img(file,max=700){return new Promise(r=>{if(!file)return r('');const f=new FileReader();f.onload=()=>{const i=new Image();i.onload=()=>{const s=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.72))};i.onerror=()=>r('');i.src=f.result};f.readAsDataURL(file)})}
 // ---- render
@@ -48,8 +49,8 @@ function panel(){const b=$('ob');b.replaceChildren(h('button',{class:'b x',oncli
  const sel=h('select',{onchange:e=>{lang=e.target.value;try{localStorage.setItem('dp_lang',lang)}catch(x){}render()}},[['ru','Русский'],['uk','Українська'],['en','English']].map(([v,n])=>h('option',{value:v,selected:v==lang?'':null},n)));
  b.append(field(t('lang'),sel));
  b.append(h('hr'),h('h3',{},t('admin')));
- if(!admin){const i=h('input',{type:'password',placeholder:t('code')});const go=async()=>{try{await signInWithEmailAndPassword(au,ADMIN_EMAIL,i.value)}catch(e){alert(t('bad'))}};i.onkeydown=e=>{if(e.key=='Enter')go()};b.append(i,h('button',{class:'b f',onclick:go},t('enter')));return}
- b.append(h('div',{class:'mut'},t('ok')),h('button',{class:'b',onclick:()=>signOut(au)},t('exit')));
+ if(!admin){const i=h('input',{type:'password',placeholder:t('code')});const go=async()=>{try{await au.signInWithEmailAndPassword(ADMIN_EMAIL,i.value)}catch(e){alert(t('bad'))}};i.onkeydown=e=>{if(e.key=='Enter')go()};b.append(i,h('button',{class:'b f',onclick:go},t('enter')));return}
+ b.append(h('div',{class:'mut'},t('ok')),h('button',{class:'b',onclick:()=>au.signOut()},t('exit')));
  // news form
  const nf=h('input',{type:'file',accept:'image/*'}),nt=h('input'),nx=h('textarea',{rows:5}),nte=h('input'),nxe=h('textarea',{rows:4}),nd=h('input',{type:'date',value:today()});
  b.append(h('hr'),h('h3',{},t('addN')),field(t('photo')+' '+t('opt'),nf),field(t('title'),nt),field(t('text'),nx),field('Title (English, optional)',nte),field('Text (English, optional)',nxe),field(t('date'),nd),
